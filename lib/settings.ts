@@ -3,6 +3,7 @@
  */
 import { query, execute } from '@/lib/db';
 import { DEFAULT_SETTINGS, deepMerge, type AppSettings, type SettingKey } from '@/lib/settings-schema';
+import { getCtamSummarySafe } from '@/lib/ctam';
 
 export * from '@/lib/settings-schema';
 
@@ -18,6 +19,9 @@ export async function getSettings(): Promise<AppSettings> {
       /* ignore broken json */
     }
   }
+  // ผล CTAM+ คำนวณจากผลประเมินรายประเด็นจริง (หน้า /ctam)
+  const ctam = await getCtamSummarySafe();
+  if (ctam) s.certification.ctam = { ...s.certification.ctam, passed: ctam.passed, passedItems: ctam.passedItems, totalItems: ctam.totalItems };
   return s;
 }
 

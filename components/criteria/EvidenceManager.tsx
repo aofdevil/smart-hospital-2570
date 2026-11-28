@@ -10,7 +10,19 @@ import { cn, fileSize } from '@/lib/format';
 import type { EvidenceFile } from '@/lib/types';
 
 /** จัดการรูปภาพหลักฐานของแต่ละข้อ: อัปโหลดหลายรูป, คำอธิบายรูป, เรียงลำดับ, ดูขยาย, ลบ */
-export function EvidenceManager({ criterionId, criterionCode, initial }: { criterionId: number; criterionCode: string; initial: EvidenceFile[] }) {
+export function EvidenceManager({
+  criterionId, criterionCode, initial, endpoint = '/api/evidence', ownerField = 'criterionId', simple = false, heading,
+}: {
+  criterionId: number;
+  criterionCode: string;
+  initial: EvidenceFile[];
+  /** API ของรูปหลักฐาน (ใช้ร่วมกับ CTAM+: /api/ctam/evidence) */
+  endpoint?: string;
+  ownerField?: string;
+  /** ซ่อนตัวเลือกสไลด์/ไฮไลต์ (ใช้กับเอกสารที่ไม่มีสไลด์) */
+  simple?: boolean;
+  heading?: string;
+}) {
   const router = useRouter();
   const [items, setItems] = useState<EvidenceFile[]>(initial);
   const [pending, setPending] = useState<File[]>([]);
@@ -45,7 +57,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
   const upload = async () => {
     if (!pending.length) return;
     const fd = new FormData();
-    fd.set('criterionId', String(criterionId));
+    fd.set(ownerField, String(criterionId));
     fd.set('title', title);
     fd.set('caption', caption);
     fd.set('showInDocument', inDoc ? '1' : '0');
@@ -55,7 +67,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
     try {
       const res = await new Promise<{ saved: EvidenceFile[]; errors: string[] }>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/evidence');
+        xhr.open('POST', endpoint);
         xhr.upload.onprogress = (e) => e.lengthComputable && p.update((e.loaded / e.total) * 100, `${fileSize(e.loaded)} / ${fileSize(e.total)}`);
         xhr.onload = () => {
           const data = JSON.parse(xhr.responseText || '{}');
@@ -80,7 +92,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
   const patch = async (id: number, data: Partial<EvidenceFile>) => {
     setItems((x) => x.map((i) => (i.id === id ? { ...i, ...data } : i)));
     try {
-      await api(`/api/evidence/${id}`, { method: 'PATCH', json: data });
+      await api(`${endpoint}/${id}`, { method: 'PATCH', json: data });
     } catch (e) {
       alertError(e);
     }
@@ -89,7 +101,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
   const remove = async (ev: EvidenceFile) => {
     if (!(await confirm({ title: 'ลบรูปหลักฐานนี้?', html: `<b>${ev.title || ev.originalName}</b><br/>ไฟล์จะถูกลบถาวรและหายจากเอกสาร/สไลด์`, confirmText: 'ลบรูป', danger: true }))) return;
     try {
-      await api(`/api/evidence/${ev.id}`, { method: 'DELETE' });
+      await api(`${endpoint}/${ev.id}`, { method: 'DELETE' });
       setItems((x) => x.filter((i) => i.id !== ev.id));
       toast('ลบรูปแล้ว');
       router.refresh();
@@ -101,7 +113,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
   const persistOrder = async (list: EvidenceFile[]) => {
     setItems(list);
     try {
-      await api('/api/evidence/reorder', { method: 'POST', json: { criterionId, ids: list.map((i) => i.id) } });
+      await api(`${endpoint}/reorder`, { method: 'POST', json: { [ownerField]: criterionId, ids: list.map((i) => i.id) } });
     } catch (e) {
       alertError(e);
     }
@@ -127,8 +139,8 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
   return (
     <section className="card card-pad">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 section-title"><ImagePlus size={18} /> 3. แนบรูปภาพหลักฐาน (อัปโหลดได้หลายรูปพร้อมกัน)</div>
-        <span className="text-xs text-slate-500">รูปจะเชื่อมไปยังเอกสาร PDF และสไลด์อัตโนมัติ • วางรูปด้วย Ctrl+V ได้</span>
+        <div className="flex items-center gap-2 section-title"><ImagePlus size={18} /> {heading ?? '3. แนบรูปภาพหลักฐาน (อัปโหลดได้หลายรูปพร้อมกัน)'}</div>
+        <span className="text-xs text-slate-500">รูปจะเชื่อมไปยังเอกสาร PDF{simple ? '' : 'และสไลด์'}อัตโนมัติ • วางรูปด้วย Ctrl+V ได้</span>
       </div>
 
       <div
@@ -161,7 +173,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
             <input className="input" placeholder="คำอธิบายใต้ภาพ (Caption ในเอกสารและสไลด์)" value={caption} onChange={(e) => setCaption(e.target.value)} />
             <div className="flex flex-col justify-center gap-1 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-700" checked={inDoc} onChange={(e) => setInDoc(e.target.checked)} /> ใส่ในเอกสาร</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-700" checked={inSlide} onChange={(e) => setInSlide(e.target.checked)} /> ใส่ในสไลด์ 16:9</label>
+              {!simple && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-700" checked={inSlide} onChange={(e) => setInSlide(e.target.checked)} /> ใส่ในสไลด์ 16:9</label>}
             </div>
             <button className="btn-primary" onClick={upload}><UploadCloud size={17} /> อัปโหลด {pending.length} ไฟล์</button>
           </div>
@@ -171,7 +183,7 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
       <div className="mt-5 text-sm font-medium text-slate-600">หลักฐานที่แนบแล้วในข้อ {criterionCode} ({items.length} รายการ)</div>
       {items.length === 0 ? (
         <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-          ยังไม่มีไฟล์หลักฐานแนบในข้อนี้ — อัปโหลดภาพหน้าจอหรือภาพถ่ายด้านบนเพื่อดึงไปสร้างเอกสารและสไลด์อัตโนมัติ
+          ยังไม่มีไฟล์หลักฐานแนบ — อัปโหลดภาพหน้าจอหรือภาพถ่ายด้านบนเพื่อดึงไปสร้างเอกสาร{simple ? '' : 'และสไลด์'}อัตโนมัติ
         </div>
       ) : (
         <div className="mt-3 grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
@@ -198,8 +210,8 @@ export function EvidenceManager({ criterionId, criterionCode, initial }: { crite
                   onBlur={(e) => e.target.value !== ev.caption && patch(ev.id, { caption: e.target.value })} />
                 <div className="flex flex-wrap items-center gap-1">
                   <Toggle on={ev.showInDocument} onClick={() => patch(ev.id, { showInDocument: !ev.showInDocument })} icon={<FileText size={13} />} label="เอกสาร" />
-                  <Toggle on={ev.showInSlide} onClick={() => patch(ev.id, { showInSlide: !ev.showInSlide })} icon={<Presentation size={13} />} label="สไลด์" />
-                  <Toggle on={ev.isHighlight} onClick={() => patch(ev.id, { isHighlight: !ev.isHighlight })} icon={<Star size={13} />} label="ไฮไลต์" accent />
+                  {!simple && <Toggle on={ev.showInSlide} onClick={() => patch(ev.id, { showInSlide: !ev.showInSlide })} icon={<Presentation size={13} />} label="สไลด์" />}
+                  {!simple && <Toggle on={ev.isHighlight} onClick={() => patch(ev.id, { isHighlight: !ev.isHighlight })} icon={<Star size={13} />} label="ไฮไลต์" accent />}
                   <div className="ml-auto flex gap-1">
                     <button className="rounded-md border border-slate-200 p-1 hover:bg-slate-50 disabled:opacity-30" disabled={idx === 0} onClick={() => move(idx, -1)} title="เลื่อนขึ้น"><ArrowUp size={14} /></button>
                     <button className="rounded-md border border-slate-200 p-1 hover:bg-slate-50 disabled:opacity-30" disabled={idx === items.length - 1} onClick={() => move(idx, 1)} title="เลื่อนลง"><ArrowDown size={14} /></button>

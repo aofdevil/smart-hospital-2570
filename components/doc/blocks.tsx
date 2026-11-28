@@ -48,7 +48,7 @@ const STATUS_COLOR: Record<AssessmentStatus, string> = {
 
 const Status = ({ s }: { s: AssessmentStatus }) => <b style={{ color: STATUS_COLOR[s] }}>{STATUS_LABEL[s]}</b>;
 
-function paragraphs(text: string, keyPrefix: string, linesPerBlock = 6): Block[] {
+export function paragraphs(text: string, keyPrefix: string, linesPerBlock = 6): Block[] {
   const lines = (text || '').replace(/\r/g, '').split('\n');
   return chunk(lines, linesPerBlock)
     .map((ls) => ls.join('\n').replace(/^\n+|\n+$/g, ''))
@@ -56,7 +56,7 @@ function paragraphs(text: string, keyPrefix: string, linesPerBlock = 6): Block[]
     .map((t, i) => ({ key: `${keyPrefix}-p${i}`, el: <div className="doc-p">{t}</div>, gap: 2 }));
 }
 
-function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+export function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <div style={{ borderLeft: '5px solid var(--dp-700)', paddingLeft: 12, background: 'linear-gradient(90deg, var(--dp-50), transparent)', padding: '6px 12px' }}>
       <div className="doc-h2">{children}</div>
@@ -65,12 +65,12 @@ function SectionTitle({ children, sub }: { children: ReactNode; sub?: ReactNode 
   );
 }
 
-function SubTitle({ children }: { children: ReactNode }) {
+export function SubTitle({ children }: { children: ReactNode }) {
   return <div className="doc-h3" style={{ borderBottom: '1px solid var(--dp-200)', paddingBottom: 2, marginTop: 6 }}>{children}</div>;
 }
 
 /** ตารางแบบแยกแถว: header + rows (แต่ละแถวเป็นบล็อกแยก เพื่อให้ตัดหน้าได้) */
-function tableBlocks(key: string, cols: Array<{ label: string; width: string; align?: 'left' | 'center' | 'right' }>, rows: ReactNode[][], light = false): Block[] {
+export function tableBlocks(key: string, cols: Array<{ label: string; width: string; align?: 'left' | 'center' | 'right' }>, rows: ReactNode[][], light = false): Block[] {
   const colgroup = <colgroup>{cols.map((c, i) => <col key={i} style={{ width: c.width }} />)}</colgroup>;
   const header: Block = {
     key: `${key}-h`,

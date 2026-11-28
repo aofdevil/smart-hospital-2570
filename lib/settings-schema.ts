@@ -87,7 +87,7 @@ export interface CertificationLevel {
 
 export interface CertificationSettings {
   levels: CertificationLevel[];
-  ctam: { passed: boolean; passedItems: number; totalItems: number; note: string };
+  ctam: { passed: boolean; passedItems: number; totalItems: number; note: string; coverTitle: string; coverSubtitle: string };
   aiBands: Array<{ name: string; min: number; max: number; meaning: string }>;
 }
 
@@ -177,7 +177,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
       { key: 'gold', name: 'ระดับทอง', minScore: 700, requireEssential: true, requireCtam: false, color: '#ca8a04' },
       { key: 'silver', name: 'ระดับเงิน', minScore: 600, requireEssential: false, requireCtam: false, color: '#64748b' },
     ],
-    ctam: { passed: false, passedItems: 0, totalItems: 17, note: '' },
+    ctam: {
+      passed: false, passedItems: 0, totalItems: 17, note: '',
+      coverTitle: 'รายงานผลการประเมินความมั่นคงปลอดภัยไซเบอร์\nCTAM+ (17 ข้อ)',
+      coverSubtitle: 'ตามเกณฑ์การประเมินปี 2569 • ปีงบประมาณ {fiscalYear}',
+    },
     aiBands: [
       { name: 'Pre-AI', min: 0, max: 19, meaning: 'ยังไม่มีการบริหาร AI อย่างเป็นระบบ' },
       { name: 'AI Aware', min: 20, max: 39, meaning: 'มีนโยบาย ผู้รับผิดชอบ ทะเบียน AI และ AI literacy' },

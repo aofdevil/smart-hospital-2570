@@ -6,7 +6,7 @@ import type { DocContext, DocTemplate } from '@/components/doc/templates';
 /** ความสูงพื้นที่เนื้อหาในหน้า A4 (1123 - หัว 112 - ท้าย 76) */
 export const BODY_HEIGHT = 935;
 
-type Page = { cover: true } | { cover: false; blocks: Block[] };
+type Page = { cover: true; el?: ReactNode } | { cover: false; blocks: Block[] };
 
 /**
  * จัดบล็อกลงหน้า A4 อัตโนมัติ:
@@ -26,7 +26,7 @@ export function paginate(blocks: Block[], heights: Map<string, number>): Page[] 
   blocks.forEach((b, i) => {
     if (b.cover) {
       flush();
-      pages.push({ cover: true });
+      pages.push({ cover: true, el: b.el });
       return;
     }
     if (b.breakBefore) flush();
@@ -102,7 +102,7 @@ export function PaginatedDocument({
           {pages.map((pg, i) => (
             <ScaledPage key={i} zoom={zoom} index={i}>
               {pg.cover ? (
-                <template.Cover ctx={ctx} />
+                pg.el ?? <template.Cover ctx={ctx} />
               ) : (
                 <template.Frame ctx={ctx} page={i + 1} total={total}>
                   {pg.blocks.map((b) => <BlockWrap key={b.key} b={b} />)}

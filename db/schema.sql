@@ -132,3 +132,37 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   KEY idx_log_criterion (criterion_id),
   KEY idx_log_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- CTAM+ ความมั่นคงปลอดภัยไซเบอร์ (17 ประเด็น) — นิยามประเด็น + ผลการประเมิน
+CREATE TABLE IF NOT EXISTS ctam_items (
+  id            INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  code          VARCHAR(20)  NOT NULL,
+  category      VARCHAR(30)  NOT NULL DEFAULT '',
+  title         TEXT         NOT NULL,
+  title_en      VARCHAR(255) NOT NULL DEFAULT '',
+  guide         MEDIUMTEXT   NULL COMMENT 'แนวทางหลักฐาน',
+  sort_order    INT          NOT NULL DEFAULT 0,
+  status        ENUM('not_started','in_progress','pending_review','passed','failed') NOT NULL DEFAULT 'not_started',
+  content       MEDIUMTEXT   NULL COMMENT 'รายละเอียด / ผลการดำเนินงาน (ข้อความในเอกสาร)',
+  responsible   VARCHAR(255) NOT NULL DEFAULT '',
+  updated_by    VARCHAR(255) NOT NULL DEFAULT '',
+  updated_at    DATETIME     NULL,
+  UNIQUE KEY uq_ctam_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- รูปภาพหลักฐาน CTAM+
+CREATE TABLE IF NOT EXISTS ctam_evidence (
+  id                INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  item_id           INT          NOT NULL,
+  file_path         VARCHAR(500) NOT NULL,
+  original_name     VARCHAR(255) NOT NULL DEFAULT '',
+  mime_type         VARCHAR(100) NOT NULL DEFAULT '',
+  file_size         INT          NOT NULL DEFAULT 0,
+  title             VARCHAR(255) NOT NULL DEFAULT '',
+  caption           TEXT         NULL,
+  sort_order        INT          NOT NULL DEFAULT 0,
+  show_in_document  TINYINT(1)   NOT NULL DEFAULT 1,
+  created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_ctam_ev_item (item_id, sort_order),
+  CONSTRAINT fk_ctam_ev_item FOREIGN KEY (item_id) REFERENCES ctam_items(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -17,6 +17,7 @@ import { getCriteriaFull, getGroups, getPillars, recomputeAllScores, logActivity
 import { getSettings, saveSetting, SETTING_KEYS, type AppSettings, type HospitalSettings } from '@/lib/settings';
 import { importBundle } from '@/lib/installer';
 import { readRelative, resolveStoragePath, storageRoot, writeRelative } from '@/lib/storage';
+import { ensureCtam, getCtamItems } from '@/lib/ctam';
 import type { AssessmentStatus, CriteriaBundle } from '@/lib/types';
 
 export const BACKUP_FORMAT = 'smart-hospital-backup';
@@ -47,13 +48,23 @@ export interface BackupData {
     code: string; filePath: string; originalName: string; mimeType: string; fileSize: number; title: string; caption: string; sortOrder: number;
     showInDocument: boolean; showInSlide: boolean; isHighlight: boolean; createdAt: string;
   }>;
+  /** CTAM+ (มีตั้งแต่ v1.1) — นิยามประเด็น + ผล (เฉพาะ full) + รูปหลักฐาน */
+  ctam?: {
+    items: Array<{
+      code: string; category: string; title: string; titleEn: string; guide: string; sortOrder: number;
+      status: AssessmentStatus; content: string; responsible: string; updatedBy: string; updatedAt: string | null;
+    }>;
+    evidence: Array<{ code: string; filePath: string; originalName: string; mimeType: string; fileSize: number; title: string; caption: string; sortOrder: number; showInDocument: boolean; createdAt: string }>;
+  };
 }
 
 const sha = (s: string | Buffer) => crypto.createHash('sha256').update(s).digest('hex');
 
 /** สร้างไฟล์ Backup — kind=template จะไม่รวมข้อมูลโรงพยาบาล/ผลประเมิน/หลักฐาน (ใช้เป็นแม่แบบติดตั้งที่ รพ.อื่น) */
 export async function createBackup(opts: { kind: 'full' | 'template'; includeFiles: boolean }) {
-  const [settings, pillars, groups, criteria] = await Promise.all([getSettings(), getPillars(), getGroups(), getCriteriaFull({ includeInactive: true })]);
+  const [settings, pillars, groups, criteria, ctamItems] = await Promise.all([
+    getSettings(), getPillars(), getGroups(), getCriteriaFull({ includeInactive: true }), getCtamItems().catch(() => []),
+  ]);
   const pCode = new Map(pillars.map((p) => [p.id, p.code]));
   const bundle: CriteriaBundle = {
     format: 'smart-hospital-criteria',
@@ -102,6 +113,19 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
           })),
         )
       : [],
+    ctam: {
+      items: ctamItems.map((i) => ({
+        code: i.code, category: i.category, title: i.title, titleEn: i.titleEn, guide: i.guide, sortOrder: i.sortOrder,
+        status: full ? i.status : 'not_started', content: full ? i.content : '', responsible: full ? i.responsible : '',
+        updatedBy: full ? i.updatedBy : '', updatedAt: full ? i.updatedAt : null,
+      })),
+      evidence: full
+        ? ctamItems.flatMap((i) => i.evidence.map((e) => ({
+            code: i.code, filePath: e.filePath, originalName: e.originalName, mimeType: e.mimeType, fileSize: e.fileSize, title: e.title,
+            caption: e.caption, sortOrder: e.sortOrder, showInDocument: e.showInDocument, createdAt: e.createdAt,
+          })))
+        : [],
+    },
   };
 
   const zip = new JSZip();
@@ -111,6 +135,7 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
   if (opts.includeFiles) {
     const wanted = new Set<string>();
     data.evidence.forEach((e) => wanted.add(e.filePath));
+    data.ctam?.evidence.forEach((e) => wanted.add(e.filePath));
     if (full) [settings.hospital.logoPath, settings.hospital.secondaryLogoPath].forEach((p) => p && wanted.add(p));
     [settings.document.customFontPath, settings.document.customFontBoldPath].forEach((p) => p && wanted.add(p));
     if (full && settings.slides.backgroundPath) wanted.add(settings.slides.backgroundPath);
@@ -132,7 +157,7 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
     createdAt: new Date().toISOString(),
     kind: opts.kind,
     hospital: { nameTh: settings.hospital.nameTh, code: settings.hospital.code, province: settings.hospital.province },
-    counts: { criteria: bundle.criteria.length, assessments: data.assessments.length, evidence: data.evidence.length, files, bytes },
+    counts: { criteria: bundle.criteria.length, assessments: data.assessments.length, evidence: data.evidence.length + (data.ctam?.evidence.length ?? 0), files, bytes },
     sha256: sha(dataJson),
   };
   zip.file('manifest.json', JSON.stringify(manifest, null, 2));
@@ -246,6 +271,49 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
     for (const f of oldFiles) if (!keep.has(f.file_path) && !restoredFiles.includes(f.file_path)) await rm(resolveStoragePath(f.file_path), { force: true });
   }
 
+  // 4.1) CTAM+ — นิยามประเด็น (upsert ตามรหัส) และผล/รูป (เฉพาะ full)
+  let ctamItems = 0;
+  let ctamEvidence = 0;
+  if (data.ctam?.items?.length) {
+    await ensureCtam();
+    const replaceResults = opt.restoreAssessments && manifest.kind === 'full';
+    const oldCtamFiles = replaceResults ? await query<{ file_path: string }>('SELECT file_path FROM ctam_evidence') : [];
+    await transaction(async (c) => {
+      if (replaceResults) {
+        await c.query('DELETE FROM ctam_evidence');
+        await c.query(`UPDATE ctam_items SET status='not_started', content=NULL, responsible='', updated_by='', updated_at=NULL`);
+      }
+      for (const i of data.ctam!.items) {
+        await c.query(
+          `INSERT INTO ctam_items (code, category, title, title_en, guide, sort_order) VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE category=VALUES(category), title=VALUES(title), title_en=VALUES(title_en), guide=VALUES(guide), sort_order=VALUES(sort_order)`,
+          [i.code, i.category, i.title, i.titleEn ?? '', i.guide ?? '', i.sortOrder ?? 0],
+        );
+        if (replaceResults) {
+          await c.query('UPDATE ctam_items SET status=?, content=?, responsible=?, updated_by=?, updated_at=? WHERE code=?',
+            [i.status, i.content, i.responsible, i.updatedBy, i.updatedAt ? new Date(i.updatedAt) : null, i.code]);
+        }
+        ctamItems++;
+      }
+      if (replaceResults) {
+        const [rows] = await c.query('SELECT id, code FROM ctam_items');
+        const ids = new Map((rows as Array<{ id: number; code: string }>).map((r) => [r.code, r.id]));
+        for (const e of data.ctam!.evidence ?? []) {
+          const id = ids.get(e.code);
+          if (!id) continue;
+          await c.query(
+            `INSERT INTO ctam_evidence (item_id, file_path, original_name, mime_type, file_size, title, caption, sort_order, show_in_document, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [id, e.filePath, e.originalName, e.mimeType, e.fileSize, e.title, e.caption, e.sortOrder, e.showInDocument ? 1 : 0, new Date(e.createdAt)],
+          );
+          ctamEvidence++;
+        }
+      }
+    });
+    const keep = new Set((data.ctam.evidence ?? []).map((e) => e.filePath));
+    for (const f of oldCtamFiles) if (!keep.has(f.file_path) && !restoredFiles.includes(f.file_path)) await rm(resolveStoragePath(f.file_path), { force: true });
+  }
+
   // 5) การตั้งค่า + ข้อมูลโรงพยาบาล
   if (opt.restoreSettings && data.settings) {
     for (const k of SETTING_KEYS) {
@@ -264,7 +332,7 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
 
   await recomputeAllScores();
   await logActivity(null, 'restore', `กู้คืนจาก ${manifest.hospital.nameTh} (${manifest.hospital.code}) • ${assessments} ข้อ • ${evidence} หลักฐาน`);
-  return { manifest, imported: imp, assessments, evidence, files: restoredFiles.length, safetyBackup: safety };
+  return { manifest, imported: imp, assessments, evidence, ctamItems, ctamEvidence, files: restoredFiles.length, safetyBackup: safety };
 }
 
 /** รายการไฟล์ auto-backup ที่ระบบสร้างไว้ */

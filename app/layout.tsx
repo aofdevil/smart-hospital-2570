@@ -51,6 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           levelColor: summary.level.color,
           ctamPassed: c.passed,
           ctamText: `CTAM+ ${c.passed ? 'ผ่าน' : 'ไม่ผ่าน'} (${c.passedItems}/${c.totalItems})`,
+          ctamPending: Math.max(0, c.totalItems - c.passedItems),
           count: summary.count,
           essentialPending: summary.pillars.reduce((s, p) => s + p.essentialPending.length, 0),
           passPercent: Math.round(summary.passPercent),

@@ -486,9 +486,13 @@ function CertTab({ settings }: { settings: AppSettings }) {
       </div>
       <div className="grid gap-4 rounded-2xl border border-slate-200 p-4 md:grid-cols-4">
         <div className="md:col-span-4 section-title">ผลการประเมิน CTAM+ (ความมั่นคงปลอดภัยไซเบอร์)</div>
-        <Check label="ผ่าน CTAM+" checked={v.ctam.passed} onChange={(x) => s.set({ ctam: { ...v.ctam, passed: x } })} />
-        <Field label="ผ่าน (มาตรฐาน)"><input type="number" className="input" value={v.ctam.passedItems} onChange={(e) => s.set({ ctam: { ...v.ctam, passedItems: Number(e.target.value) } })} /></Field>
-        <Field label="จากทั้งหมด"><input type="number" className="input" value={v.ctam.totalItems} onChange={(e) => s.set({ ctam: { ...v.ctam, totalItems: Number(e.target.value) } })} /></Field>
+        <div className="md:col-span-3 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+          <span className={v.ctam.passed ? 'font-semibold text-emerald-700' : 'font-semibold text-red-600'}>
+            {v.ctam.passed ? 'ผ่าน' : 'ยังไม่ผ่าน'} ({v.ctam.passedItems}/{v.ctam.totalItems} ประเด็น)
+          </span>
+          <span className="text-slate-500">คำนวณอัตโนมัติจากผลประเมินรายประเด็น</span>
+          <a href="/ctam" className="btn-outline btn-sm ml-auto">ไปหน้าแบบประเมิน CTAM+</a>
+        </div>
         <Field label="หมายเหตุ"><input className="input" value={v.ctam.note} onChange={(e) => s.set({ ctam: { ...v.ctam, note: e.target.value } })} /></Field>
       </div>
       <div>

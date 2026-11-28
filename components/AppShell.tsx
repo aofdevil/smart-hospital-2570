@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import {
-  LayoutDashboard, PackageOpen, ClipboardList, ShieldAlert, BookOpen, Presentation, Settings, DatabaseBackup, Menu, X, RefreshCw, Clock, ShieldCheck,
+  LayoutDashboard, PackageOpen, ClipboardList, ShieldAlert, BookOpen, Presentation, Settings, DatabaseBackup, Menu, X, RefreshCw, Clock, ShieldCheck, Lock,
 } from 'lucide-react';
 import { HospitalLogo } from '@/components/ui/Logo';
 import { cn, thaiDateTime } from '@/lib/format';
@@ -19,6 +19,7 @@ export interface HeaderStats {
   levelColor: string;
   ctamPassed: boolean;
   ctamText: string;
+  ctamPending: number;
   count: number;
   essentialPending: number;
   passPercent: number;
@@ -29,6 +30,7 @@ const NAV = [
   { href: '/', label: 'แดชบอร์ดภาพรวม', sub: 'Executive Dashboard', icon: LayoutDashboard },
   { href: '/criteria', label: 'บันทึกเกณฑ์ & หลักฐาน', sub: 'Master Tracker', icon: ClipboardList, badge: 'count' as const },
   { href: '/essentials', label: 'War Room ข้อจำเป็น', sub: 'Essential Gate', icon: ShieldAlert, badge: 'essential' as const },
+  { href: '/ctam', label: 'CTAM+ ความปลอดภัยไซเบอร์', sub: '17 ข้อ • เอกสาร PDF', icon: Lock, badge: 'ctam' as const },
   { href: '/documents', label: 'เอกสาร & ส่งออก PDF', sub: 'Evidence Book (A4)', icon: BookOpen },
   { href: '/slides', label: 'สไลด์นำเสนอ 16:9', sub: 'Auto Slide Generator', icon: Presentation },
   { href: '/settings', label: 'ตั้งค่าระบบ', sub: 'Hospital • Theme • Template', icon: Settings },
@@ -81,9 +83,9 @@ export function AppShell({ hospital, stats, children }: { hospital: HospitalSett
             <div className={cn('chip border-white/30 font-medium', stats.levelPassed ? 'bg-white text-primary-800' : 'bg-red-50 text-red-600')}>
               {stats.levelName}
             </div>
-            <div className={cn('chip font-medium', stats.ctamPassed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-600')}>
+            <Link href="/ctam" className={cn('chip font-medium', stats.ctamPassed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-600')}>
               <ShieldCheck size={15} /> {stats.ctamText}
-            </div>
+            </Link>
             <div className="chip border-white/20 bg-black/15 text-sm">
               <Clock size={15} /> {now ? thaiDateTime(now) : '—'}
             </div>
@@ -115,7 +117,7 @@ export function AppShell({ hospital, stats, children }: { hospital: HospitalSett
               {NAV.map((n) => {
                 const active = isActive(n.href);
                 const Icon = n.icon;
-                const badge = n.badge === 'count' ? stats.count : n.badge === 'essential' ? stats.essentialPending : null;
+                const badge = n.badge === 'count' ? stats.count : n.badge === 'essential' ? stats.essentialPending : n.badge === 'ctam' ? stats.ctamPending : null;
                 return (
                   <Link
                     key={n.href}
@@ -134,12 +136,12 @@ export function AppShell({ hospital, stats, children }: { hospital: HospitalSett
                       <span
                         className={cn(
                           'rounded-md border px-1.5 py-0.5 text-xs font-medium',
-                          n.badge === 'essential'
+                          n.badge === 'essential' || n.badge === 'ctam'
                             ? active ? 'border-white/30 bg-white/15 text-white' : 'border-accent-300 bg-accent-50 text-accent-700'
                             : active ? 'border-white/30 bg-white/15 text-white' : 'border-primary-200 bg-primary-50 text-primary-700',
                         )}
                       >
-                        {n.badge === 'essential' ? `${badge} เหลือ` : badge}
+                        {n.badge === 'essential' || n.badge === 'ctam' ? `${badge} เหลือ` : badge}
                       </span>
                     )}
                   </Link>

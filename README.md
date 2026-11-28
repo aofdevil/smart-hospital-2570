@@ -132,3 +132,9 @@ storage/       evidence/ branding/ fonts/ backups/ db-config.json  (ไม่อ
 | **รูปแบบเอกสารมาตรฐาน** | เนื้อหา: `components/doc/blocks.tsx` • ปก/หัว-ท้ายกระดาษ: เพิ่ม object ใน `DOC_TEMPLATES` (`components/doc/templates.tsx`) |
 | **รูปแบบสไลด์** | ลำดับ/ประเภท: `components/slides/deck.ts` • หน้าตา: เพิ่ม object ใน `SLIDE_TEMPLATES` • เนื้อหาแต่ละประเภท: `SlideRenderer.tsx` |
 | สีธีม | ตั้งค่า (ระบบ / เอกสาร / สไลด์ แยกกัน) — preset ใหม่เพิ่มใน `THEME_PRESETS` (`lib/theme.ts`) |
+
+---
+
+## License
+
+เผยแพร่ภายใต้สัญญาอนุญาต [MIT](LICENSE) — นำไปใช้ แก้ไข และเผยแพร่ต่อได้ โดยคงข้อความลิขสิทธิ์ไว้

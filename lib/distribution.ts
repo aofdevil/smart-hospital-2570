@@ -10,7 +10,7 @@ import { createBackup } from '@/lib/backup';
 const ROOT = process.cwd();
 const INCLUDE_DIRS = ['app', 'components', 'lib', 'db', 'scripts', 'docs', 'deploy', 'public'];
 const INCLUDE_FILES = [
-  'package.json', 'package-lock.json', 'next.config.mjs', 'postcss.config.mjs', 'tailwind.config.ts', 'tsconfig.json',
+  'LICENSE', 'package.json', 'package-lock.json', 'next.config.mjs', 'postcss.config.mjs', 'tailwind.config.ts', 'tsconfig.json',
   '.env.example', '.gitignore', 'README.md',
 ];
 const SKIP = /(^|\/)(node_modules|\.next|\.git|storage)(\/|$)|\.env$|db-config\.json$|\.tsbuildinfo$/;

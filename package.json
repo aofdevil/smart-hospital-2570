@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Smart Hospital Criteria & Evidence Management System (MOPH Smart Hospital 2570)",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

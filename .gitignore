@@ -1,0 +1,19 @@
+# dependencies / build
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+
+# ความลับ — ห้ามขึ้น Git เด็ดขาด (รหัสผ่านฐานข้อมูล)
+.env
+.env.*
+!.env.example
+
+# ข้อมูลของโรงพยาบาล (รูปหลักฐาน โลโก้ ฟอนต์ Backup db-config.json)
+storage/*
+!storage/.gitkeep
+
+# ไฟล์ Backup / ไฟล์ระบบที่ดาวน์โหลด / log
+*.zip
+*.log
+.DS_Store

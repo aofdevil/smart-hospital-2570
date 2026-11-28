@@ -1,0 +1,125 @@
+'use client';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { Block } from '@/components/doc/blocks';
+import type { DocContext, DocTemplate } from '@/components/doc/templates';
+
+/** ความสูงพื้นที่เนื้อหาในหน้า A4 (1123 - หัว 112 - ท้าย 76) */
+export const BODY_HEIGHT = 935;
+
+type Page = { cover: true } | { cover: false; blocks: Block[] };
+
+/**
+ * จัดบล็อกลงหน้า A4 อัตโนมัติ:
+ *  - วัดความสูงจริงของทุกบล็อก (หลังโหลดฟอนต์) ในคอนเทนเนอร์ที่กว้างเท่าพื้นที่พิมพ์
+ *  - breakBefore = ขึ้นหน้าใหม่, keepWithNext = ไม่ทิ้งหัวข้อไว้ท้ายหน้า, rowOf = ใส่หัวตารางซ้ำเมื่อขึ้นหน้าใหม่
+ */
+export function paginate(blocks: Block[], heights: Map<string, number>): Page[] {
+  const pages: Page[] = [];
+  let cur: Block[] = [];
+  let used = 0;
+  const headers = new Map(blocks.filter((b) => b.headerOf).map((b) => [b.headerOf!, b]));
+  const flush = () => {
+    if (cur.length) pages.push({ cover: false, blocks: cur });
+    cur = [];
+    used = 0;
+  };
+  blocks.forEach((b, i) => {
+    if (b.cover) {
+      flush();
+      pages.push({ cover: true });
+      return;
+    }
+    if (b.breakBefore) flush();
+    const h = heights.get(b.key) ?? 0;
+    let need = h;
+    if (b.keepWithNext) {
+      // รวมความสูงของบล็อกถัดไปที่ต้องอยู่ด้วยกัน (หัวข้อ + หัวตาราง + แถวแรก)
+      let j = i;
+      while (blocks[j]?.keepWithNext && blocks[j + 1] && !blocks[j + 1].breakBefore && !blocks[j + 1].cover) {
+        j++;
+        need += heights.get(blocks[j].key) ?? 0;
+      }
+    }
+    if (used + need > BODY_HEIGHT && cur.length) {
+      flush();
+      if (b.rowOf && headers.has(b.rowOf)) {
+        const hb = headers.get(b.rowOf)!;
+        cur.push({ ...hb, key: `${hb.key}~${pages.length}` });
+        used += heights.get(hb.key) ?? 0;
+      }
+    }
+    cur.push(b);
+    used += h;
+  });
+  flush();
+  return pages;
+}
+
+export function BlockWrap({ b }: { b: Block }) {
+  return <div data-block={b.key} style={{ paddingBottom: b.gap ?? 8, display: 'flow-root' }}>{b.el}</div>;
+}
+
+export function PaginatedDocument({
+  blocks, ctx, template, zoom, onLayout,
+}: {
+  blocks: Block[];
+  ctx: DocContext;
+  template: DocTemplate;
+  zoom: number;
+  onLayout?: (info: { pageOf: Record<string, number>; total: number }) => void;
+}) {
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState<Page[] | null>(null);
+
+  useLayoutEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await document.fonts.ready;
+      if (cancelled || !measureRef.current) return;
+      const heights = new Map<string, number>();
+      measureRef.current.querySelectorAll<HTMLElement>('[data-block]').forEach((el) => heights.set(el.dataset.block!, el.offsetHeight));
+      const p = paginate(blocks, heights);
+      setPages(p);
+      if (onLayout) {
+        const pageOf: Record<string, number> = {};
+        p.forEach((pg, i) => { if (!pg.cover) pg.blocks.forEach((b) => { if (!(b.key in pageOf)) pageOf[b.key] = i + 1; }); });
+        onLayout({ pageOf, total: p.length });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [blocks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const total = pages?.length ?? 0;
+  return (
+    <>
+      <div ref={measureRef} className="doc-measure" aria-hidden>
+        {blocks.filter((b) => !b.cover).map((b) => <BlockWrap key={b.key} b={b} />)}
+      </div>
+      {!pages ? (
+        <div className="py-20 text-center text-slate-500">กำลังจัดหน้าเอกสาร...</div>
+      ) : (
+        <div className="flex flex-col items-center gap-6">
+          {pages.map((pg, i) => (
+            <ScaledPage key={i} zoom={zoom} index={i}>
+              {pg.cover ? (
+                <template.Cover ctx={ctx} />
+              ) : (
+                <template.Frame ctx={ctx} page={i + 1} total={total}>
+                  {pg.blocks.map((b) => <BlockWrap key={b.key} b={b} />)}
+                </template.Frame>
+              )}
+            </ScaledPage>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function ScaledPage({ zoom, index, children }: { zoom: number; index: number; children: ReactNode }) {
+  return (
+    <div className="doc-scale shadow-xl" style={{ width: 794 * zoom, height: 1123 * zoom }}>
+      <div data-doc-page={index} style={{ width: 794, height: 1123, transform: `scale(${zoom})`, transformOrigin: 'top left' }}>{children}</div>
+    </div>
+  );
+}

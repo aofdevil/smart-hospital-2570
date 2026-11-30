@@ -116,3 +116,13 @@ body {
   .print-area .doc-scale.landscape { width: 297mm !important; height: 210mm !important; page: a4-landscape; }
 }
 @page a4-landscape { size: A4 landscape; margin: 0; }
+/* คู่มือติดตั้ง (/install): หน้า A4 มีระยะขอบ ไม่ตัดตาราง/โค้ดกลางหน้า */
+@page manual { size: A4; margin: 14mm 14mm 16mm; }
+@media print {
+  .print-area.manual-print { page: manual; max-width: none !important; box-shadow: none !important; border: 0 !important; font-size: 13px; }
+  .manual-print pre, .manual-print tr, .manual-print blockquote, .manual-print li { break-inside: avoid; page-break-inside: avoid; }
+  .manual-print pre { white-space: pre-wrap; word-break: break-word; }
+  .manual-print .overflow-x-auto { overflow: visible !important; }
+  .manual-print thead { display: table-header-group; }
+  .manual-print .mt-8, .manual-print .mt-5 { break-after: avoid; page-break-after: avoid; }
+}

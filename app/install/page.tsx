@@ -12,7 +12,7 @@ export default async function InstallGuidePage() {
   return (
     <div className="space-y-5">
       <DownloadPanel version={version} />
-      <article className="card card-pad print-area mx-auto max-w-5xl">
+      <article className="card card-pad print-area manual-print mx-auto max-w-5xl">
         <Markdown source={md} />
       </article>
     </div>

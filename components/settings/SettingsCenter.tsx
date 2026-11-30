@@ -322,8 +322,10 @@ function DocumentTab({ settings }: { settings: AppSettings }) {
         <Field label="ข้อความหัวเอกสาร"><input className="input" value={d.headerText} onChange={(e) => s.set({ headerText: e.target.value })} /></Field>
         <Field label="ข้อความท้ายกระดาษ"><input className="input" value={d.footerText} onChange={(e) => s.set({ footerText: e.target.value })} /></Field>
         <Field label="ตำแหน่งผู้ลงนามรับรอง"><input className="input" value={d.signatureTitle} onChange={(e) => s.set({ signatureTitle: e.target.value })} /></Field>
-        <Field label="ภาพหลักฐานต่อแถว (ค่าเริ่มต้น)">
-          <select className="input" value={d.imagesPerRow} onChange={(e) => s.set({ imagesPerRow: Number(e.target.value) as 1 | 2 | 3 })}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option></select>
+        <Field label="จำนวนรูปหลักฐานต่อหน้า (ค่าเริ่มต้น)" hint="ใช้กับเอกสารหลัก CTAM+ และ HS4 — รูปขยายเต็มพื้นที่หน้า เปลี่ยนได้ในหน้าสร้างเอกสาร">
+          <select className="input" value={d.imagesPerPage} onChange={(e) => s.set({ imagesPerPage: Number(e.target.value) as 1 | 2 | 3 | 4 })}>
+            <option value={1}>1 รูป / หน้า (เต็มหน้า)</option><option value={2}>2 รูป / หน้า</option><option value={3}>3 รูป / หน้า</option><option value={4}>4 รูป / หน้า (2×2)</option>
+          </select>
         </Field>
       </div>
       <p className="text-xs text-slate-500">ใช้ตัวแปรได้: {'{nameTh} {nameEn} {code} {province} {healthRegion} {parentOrg} {department} {fiscalYear} {hospitalType}'}</p>

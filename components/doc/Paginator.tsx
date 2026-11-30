@@ -5,8 +5,10 @@ import type { DocContext, DocTemplate } from '@/components/doc/templates';
 
 /** ความสูงพื้นที่เนื้อหาในหน้า A4 (1123 - หัว 112 - ท้าย 76) */
 export const BODY_HEIGHT = 935;
+/** ความสูงพื้นที่เนื้อหาในหน้า A4 แนวนอน (794 - หัว 112 - ท้าย 76) */
+export const BODY_HEIGHT_LANDSCAPE = 606;
 
-type Page = { cover: true; el?: ReactNode } | { cover: false; blocks: Block[] };
+type Page = { cover: true; el?: ReactNode } | { cover: false; blocks: Block[]; landscape: boolean };
 
 /**
  * จัดบล็อกลงหน้า A4 อัตโนมัติ:
@@ -17,9 +19,10 @@ export function paginate(blocks: Block[], heights: Map<string, number>): Page[] 
   const pages: Page[] = [];
   let cur: Block[] = [];
   let used = 0;
+  let curLand = false;
   const headers = new Map(blocks.filter((b) => b.headerOf).map((b) => [b.headerOf!, b]));
   const flush = () => {
-    if (cur.length) pages.push({ cover: false, blocks: cur });
+    if (cur.length) pages.push({ cover: false, blocks: cur, landscape: curLand });
     cur = [];
     used = 0;
   };
@@ -29,18 +32,21 @@ export function paginate(blocks: Block[], heights: Map<string, number>): Page[] 
       pages.push({ cover: true, el: b.el });
       return;
     }
-    if (b.breakBefore) flush();
+    const land = !!b.landscape;
+    if (b.breakBefore || (cur.length && land !== curLand)) flush();
+    curLand = land;
+    const bodyHeight = land ? BODY_HEIGHT_LANDSCAPE : BODY_HEIGHT;
     const h = heights.get(b.key) ?? 0;
     let need = h;
     if (b.keepWithNext) {
       // รวมความสูงของบล็อกถัดไปที่ต้องอยู่ด้วยกัน (หัวข้อ + หัวตาราง + แถวแรก)
       let j = i;
-      while (blocks[j]?.keepWithNext && blocks[j + 1] && !blocks[j + 1].breakBefore && !blocks[j + 1].cover) {
+      while (blocks[j]?.keepWithNext && blocks[j + 1] && !blocks[j + 1].breakBefore && !blocks[j + 1].cover && !!blocks[j + 1].landscape === land) {
         j++;
         need += heights.get(blocks[j].key) ?? 0;
       }
     }
-    if (used + need > BODY_HEIGHT && cur.length) {
+    if (used + need > bodyHeight && cur.length) {
       flush();
       if (b.rowOf && headers.has(b.rowOf)) {
         const hb = headers.get(b.rowOf)!;
@@ -77,7 +83,7 @@ export function PaginatedDocument({
       await document.fonts.ready;
       if (cancelled || !measureRef.current) return;
       const heights = new Map<string, number>();
-      measureRef.current.querySelectorAll<HTMLElement>('[data-block]').forEach((el) => heights.set(el.dataset.block!, el.offsetHeight));
+      measureRef.current.parentElement!.querySelectorAll<HTMLElement>('.doc-measure [data-block]').forEach((el) => heights.set(el.dataset.block!, el.offsetHeight));
       const p = paginate(blocks, heights);
       setPages(p);
       if (onLayout) {
@@ -93,14 +99,17 @@ export function PaginatedDocument({
   return (
     <>
       <div ref={measureRef} className="doc-measure" aria-hidden>
-        {blocks.filter((b) => !b.cover).map((b) => <BlockWrap key={b.key} b={b} />)}
+        {blocks.filter((b) => !b.cover && !b.landscape).map((b) => <BlockWrap key={b.key} b={b} />)}
+      </div>
+      <div className="doc-measure doc-measure-landscape" aria-hidden>
+        {blocks.filter((b) => !b.cover && b.landscape).map((b) => <BlockWrap key={b.key} b={b} />)}
       </div>
       {!pages ? (
         <div className="py-20 text-center text-slate-500">กำลังจัดหน้าเอกสาร...</div>
       ) : (
         <div className="flex flex-col items-center gap-6">
           {pages.map((pg, i) => (
-            <ScaledPage key={i} zoom={zoom} index={i}>
+            <ScaledPage key={i} zoom={zoom} index={i} landscape={!pg.cover && pg.landscape}>
               {pg.cover ? (
                 pg.el ?? <template.Cover ctx={ctx} />
               ) : (
@@ -116,10 +125,11 @@ export function PaginatedDocument({
   );
 }
 
-function ScaledPage({ zoom, index, children }: { zoom: number; index: number; children: ReactNode }) {
+function ScaledPage({ zoom, index, landscape, children }: { zoom: number; index: number; landscape?: boolean; children: ReactNode }) {
+  const [w, h] = landscape ? [1123, 794] : [794, 1123];
   return (
-    <div className="doc-scale shadow-xl" style={{ width: 794 * zoom, height: 1123 * zoom }}>
-      <div data-doc-page={index} style={{ width: 794, height: 1123, transform: `scale(${zoom})`, transformOrigin: 'top left' }}>{children}</div>
+    <div className={landscape ? 'doc-scale landscape shadow-xl' : 'doc-scale shadow-xl'} style={{ width: w * zoom, height: h * zoom }}>
+      <div data-doc-page={index} style={{ width: w, height: h, transform: `scale(${zoom})`, transformOrigin: 'top left' }}>{children}</div>
     </div>
   );
 }

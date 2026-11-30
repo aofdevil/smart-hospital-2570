@@ -78,6 +78,9 @@ body {
 .doc-page * { font-family: inherit; }
 .doc-body { position: absolute; left: 64px; right: 56px; top: 112px; bottom: 76px; }
 .doc-measure { position: absolute; left: -10000px; top: 0; width: 674px; visibility: hidden; }
+.doc-measure-landscape { width: 1003px; }
+/* หน้า A4 แนวนอน (เนื้อหากว้าง 1123 - 120 = 1003px) */
+.doc-scale.landscape .doc-page { width: 1123px; height: 794px; }
 .doc-measure, .doc-body { font-family: var(--doc-font), 'Sarabun', serif; font-size: var(--doc-fs); line-height: 1.55; }
 .doc-h1 { font-size: 1.6em; font-weight: 700; line-height: 1.3; }
 .doc-h2 { font-size: 1.3em; font-weight: 700; line-height: 1.35; }
@@ -90,13 +93,26 @@ body {
 /* ==================== Slides (16:9) ==================== */
 .slide { width: 1920px; height: 1080px; position: relative; overflow: hidden; font-family: 'Kanit', sans-serif; }
 
+/* พิมพ์สีพื้นหลัง/แถบสีของเอกสารให้ตรงกับหน้าจอ (เบราว์เซอร์จะตัดสีพื้นหลังทิ้งตอนพิมพ์ถ้าไม่ระบุ) */
+.doc-page, .doc-page * {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  color-adjust: exact;
+}
+
 @media print {
   @page { size: A4; margin: 0; }
+  html, body, .print-area, .print-area * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { background: #fff !important; }
   .no-print { display: none !important; }
   main { padding: 0 !important; }
-  .print-area { padding: 0 !important; background: #fff !important; overflow: visible !important; border-radius: 0 !important; }
-  .print-area > div { gap: 0 !important; }
-  .print-area .doc-scale { width: 794px !important; height: 1123px !important; box-shadow: none !important; break-after: page; page-break-after: always; }
+  .print-area { padding: 0 !important; margin: 0 !important; background: #fff !important; overflow: visible !important; border-radius: 0 !important; }
+  /* หน้าเรียงชิดซ้าย (กันหน้าแนวนอนถูกจัดกึ่งกลางตามความกว้างหน้าแนวตั้งจนล้นออกซ้าย) */
+  .print-area > div { gap: 0 !important; align-items: flex-start !important; }
+  /* ขนาดหน้าเท่ากระดาษพอดี (1123px = 297.13mm ยาวเกิน A4 เล็กน้อย ทำให้มีหน้าว่างแทรก) */
+  .print-area .doc-scale { width: 210mm !important; height: 297mm !important; overflow: hidden; box-shadow: none !important; break-after: page; page-break-after: always; }
+  .print-area .doc-scale:last-child { break-after: auto; page-break-after: auto; }
   .print-area [data-doc-page] { transform: none !important; }
+  .print-area .doc-scale.landscape { width: 297mm !important; height: 210mm !important; page: a4-landscape; }
 }
+@page a4-landscape { size: A4 landscape; margin: 0; }

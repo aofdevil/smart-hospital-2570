@@ -4,9 +4,10 @@
  */
 import type { ReactNode } from 'react';
 import { paragraphs, SubTitle, type Block } from '@/components/doc/blocks';
+import { imagePageBlocks, type ImagesPerPage } from '@/components/doc/imagePages';
 import { DefaultLogo } from '@/components/ui/Logo';
 import { fileUrl } from '@/lib/storage-url';
-import { chunk, thaiDate, thaiDateTime } from '@/lib/format';
+import { thaiDate, thaiDateTime } from '@/lib/format';
 import { fillTemplate, type AppSettings } from '@/lib/settings-schema';
 import { ctamCategory, summarizeCtam, type CtamItem } from '@/lib/ctam-schema';
 import { STATUS_LABEL, type AssessmentStatus } from '@/lib/types';
@@ -16,7 +17,8 @@ export interface CtamDocOptions {
   includeCover: boolean;
   includeGuide: boolean;
   newPagePerItem: boolean;
-  imagesPerRow: 1 | 2 | 3;
+  /** จำนวนรูปต่อหน้า — รูปขยายเต็มพื้นที่หน้า */
+  imagesPerPage: ImagesPerPage;
   coverTitle: string;
   coverSubtitle: string;
 }
@@ -152,33 +154,8 @@ export function buildCtamBlocks(args: { settings: AppSettings; items: CtamItem[]
     blocks.push({ key: `${k}-ct`, keepWithNext: true, gap: 2, el: <SubTitle>รายละเอียด / ผลการดำเนินงาน</SubTitle> });
     blocks.push(...(it.content.trim() ? paragraphs(it.content, `${k}-c`) : [{ key: `${k}-c0`, el: <div style={{ color: '#94a3b8' }}>- ยังไม่ได้บันทึกรายละเอียด -</div> }]));
     const imgs = it.evidence.filter((e) => e.showInDocument);
-    if (imgs.length) {
-      blocks.push({ key: `${k}-et`, keepWithNext: true, gap: 4, el: <SubTitle>ภาพหลักฐานประกอบ ({imgs.length} ภาพ)</SubTitle> });
-      const per = opt.imagesPerRow;
-      const boxH = per === 1 ? 400 : per === 2 ? 245 : 165;
-      chunk(imgs, per).forEach((row, ri) =>
-        blocks.push({
-          key: `${k}-img${ri}`,
-          gap: 10,
-          el: (
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${per}, 1fr)`, gap: 12 }}>
-              {row.map((e, i) => (
-                <figure key={e.id} style={{ margin: 0, border: '1px solid #e2e8f0', borderRadius: 6, padding: 6, background: '#fff' }}>
-                  <div style={{ height: boxH, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
-                    <img src={e.url} alt="" style={{ maxWidth: '100%', maxHeight: boxH, objectFit: 'contain' }} />
-                  </div>
-                  <figcaption style={{ marginTop: 4, fontSize: '0.85em', lineHeight: 1.35 }}>
-                    <b>ภาพที่ {it.no}-{ri * per + i + 1}</b> {e.title}
-                    {e.caption && <div style={{ color: '#475569' }}>{e.caption}</div>}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          ),
-        }),
-      );
-    }
-    blocks.push({ key: `${k}-end`, gap: 14, el: <div style={{ borderBottom: '1px dashed #cbd5e1' }} /> });
+    if (imgs.length) blocks.push(...imagePageBlocks({ keyPrefix: k, label: String(it.no), contLabel: `ข้อ ${it.no}`, images: imgs, perPage: opt.imagesPerPage }));
+    else blocks.push({ key: `${k}-end`, gap: 14, el: <div style={{ borderBottom: '1px dashed #cbd5e1' }} /> });
   });
   return blocks;
 }

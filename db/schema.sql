@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS evidence_files (
   caption           TEXT         NULL,
   sort_order        INT          NOT NULL DEFAULT 0,
   show_in_document  TINYINT(1)   NOT NULL DEFAULT 1,
+  landscape         TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = แสดงในหน้าเอกสารแนวนอน',
   show_in_slide     TINYINT(1)   NOT NULL DEFAULT 1,
   is_highlight      TINYINT(1)   NOT NULL DEFAULT 0,
   created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -162,7 +163,42 @@ CREATE TABLE IF NOT EXISTS ctam_evidence (
   caption           TEXT         NULL,
   sort_order        INT          NOT NULL DEFAULT 0,
   show_in_document  TINYINT(1)   NOT NULL DEFAULT 1,
+  landscape         TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = แสดงในหน้าเอกสารแนวนอน',
   created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_ctam_ev_item (item_id, sort_order),
   CONSTRAINT fk_ctam_ev_item FOREIGN KEY (item_id) REFERENCES ctam_items(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- HS4 มาตรฐานระบบบริการสุขภาพ ด้านที่ 9 การรักษาความมั่นคงปลอดภัยไซเบอร์ (CS.1.1–CS.6.3) — ผลประเมินรายข้อ
+-- (นิยามเกณฑ์อยู่ใน lib/hs4-schema.ts)
+CREATE TABLE IF NOT EXISTS hs4_items (
+  id            INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  code          VARCHAR(20)  NOT NULL,
+  sort_order    INT          NOT NULL DEFAULT 0,
+  score         DECIMAL(3,1) NULL COMMENT 'NULL = ยังไม่ประเมิน, 0 / 0.5 / 1',
+  status        ENUM('not_started','in_progress','pending_review','passed','failed') NOT NULL DEFAULT 'not_started',
+  content       MEDIUMTEXT   NULL COMMENT 'ผลการดำเนินงาน (ข้อความในเอกสาร)',
+  suggestion    MEDIUMTEXT   NULL COMMENT 'ข้อเสนอแนะ / แผนพัฒนา',
+  responsible   VARCHAR(255) NOT NULL DEFAULT '',
+  updated_by    VARCHAR(255) NOT NULL DEFAULT '',
+  updated_at    DATETIME     NULL,
+  UNIQUE KEY uq_hs4_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- รูปภาพหลักฐาน HS4 ด้านที่ 9
+CREATE TABLE IF NOT EXISTS hs4_evidence (
+  id                INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  item_id           INT          NOT NULL,
+  file_path         VARCHAR(500) NOT NULL,
+  original_name     VARCHAR(255) NOT NULL DEFAULT '',
+  mime_type         VARCHAR(100) NOT NULL DEFAULT '',
+  file_size         INT          NOT NULL DEFAULT 0,
+  title             VARCHAR(255) NOT NULL DEFAULT '',
+  caption           TEXT         NULL,
+  sort_order        INT          NOT NULL DEFAULT 0,
+  show_in_document  TINYINT(1)   NOT NULL DEFAULT 1,
+  landscape         TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = แสดงในหน้าเอกสารแนวนอน',
+  created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_hs4_ev_item (item_id, sort_order),
+  CONSTRAINT fk_hs4_ev_item FOREIGN KEY (item_id) REFERENCES hs4_items(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -12,12 +12,13 @@ import JSZip from 'jszip';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { readdir, stat, readFile, rm, mkdir, writeFile } from 'node:fs/promises';
-import { query, transaction } from '@/lib/db';
+import { ensureColumn, LANDSCAPE_COLUMN, query, transaction } from '@/lib/db';
 import { getCriteriaFull, getGroups, getPillars, recomputeAllScores, logActivity } from '@/lib/repo';
 import { getSettings, saveSetting, SETTING_KEYS, type AppSettings, type HospitalSettings } from '@/lib/settings';
 import { importBundle } from '@/lib/installer';
 import { readRelative, resolveStoragePath, storageRoot, writeRelative } from '@/lib/storage';
 import { ensureCtam, getCtamItems } from '@/lib/ctam';
+import { ensureHs4, getHs4Items } from '@/lib/hs4';
 import type { AssessmentStatus, CriteriaBundle } from '@/lib/types';
 
 export const BACKUP_FORMAT = 'smart-hospital-backup';
@@ -46,7 +47,7 @@ export interface BackupData {
   }>;
   evidence: Array<{
     code: string; filePath: string; originalName: string; mimeType: string; fileSize: number; title: string; caption: string; sortOrder: number;
-    showInDocument: boolean; showInSlide: boolean; isHighlight: boolean; createdAt: string;
+    showInDocument: boolean; showInSlide: boolean; isHighlight: boolean; landscape?: boolean; createdAt: string;
   }>;
   /** CTAM+ (มีตั้งแต่ v1.1) — นิยามประเด็น + ผล (เฉพาะ full) + รูปหลักฐาน */
   ctam?: {
@@ -54,7 +55,12 @@ export interface BackupData {
       code: string; category: string; title: string; titleEn: string; guide: string; sortOrder: number;
       status: AssessmentStatus; content: string; responsible: string; updatedBy: string; updatedAt: string | null;
     }>;
-    evidence: Array<{ code: string; filePath: string; originalName: string; mimeType: string; fileSize: number; title: string; caption: string; sortOrder: number; showInDocument: boolean; createdAt: string }>;
+    evidence: Array<{ code: string; filePath: string; originalName: string; mimeType: string; fileSize: number; title: string; caption: string; sortOrder: number; showInDocument: boolean; landscape?: boolean; createdAt: string }>;
+  };
+  /** HS4 ด้านที่ 9 ไซเบอร์ (มีตั้งแต่ v1.2) — ผลรายข้อ + รูปหลักฐาน (เฉพาะ full; นิยามเกณฑ์อยู่ในโค้ด) */
+  hs4?: {
+    items: Array<{ code: string; score: number | null; status: AssessmentStatus; content: string; suggestion: string; responsible: string; updatedBy: string; updatedAt: string | null }>;
+    evidence: Array<{ code: string; filePath: string; originalName: string; mimeType: string; fileSize: number; title: string; caption: string; sortOrder: number; showInDocument: boolean; landscape?: boolean; createdAt: string }>;
   };
 }
 
@@ -62,8 +68,8 @@ const sha = (s: string | Buffer) => crypto.createHash('sha256').update(s).digest
 
 /** สร้างไฟล์ Backup — kind=template จะไม่รวมข้อมูลโรงพยาบาล/ผลประเมิน/หลักฐาน (ใช้เป็นแม่แบบติดตั้งที่ รพ.อื่น) */
 export async function createBackup(opts: { kind: 'full' | 'template'; includeFiles: boolean }) {
-  const [settings, pillars, groups, criteria, ctamItems] = await Promise.all([
-    getSettings(), getPillars(), getGroups(), getCriteriaFull({ includeInactive: true }), getCtamItems().catch(() => []),
+  const [settings, pillars, groups, criteria, ctamItems, hs4Items] = await Promise.all([
+    getSettings(), getPillars(), getGroups(), getCriteriaFull({ includeInactive: true }), getCtamItems().catch(() => []), getHs4Items().catch(() => []),
   ]);
   const pCode = new Map(pillars.map((p) => [p.id, p.code]));
   const bundle: CriteriaBundle = {
@@ -109,7 +115,7 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
       ? criteria.flatMap((c) =>
           c.evidence.map((e) => ({
             code: c.code, filePath: e.filePath, originalName: e.originalName, mimeType: e.mimeType, fileSize: e.fileSize, title: e.title, caption: e.caption,
-            sortOrder: e.sortOrder, showInDocument: e.showInDocument, showInSlide: e.showInSlide, isHighlight: e.isHighlight, createdAt: e.createdAt,
+            sortOrder: e.sortOrder, showInDocument: e.showInDocument, showInSlide: e.showInSlide, isHighlight: e.isHighlight, landscape: !!e.landscape, createdAt: e.createdAt,
           })),
         )
       : [],
@@ -122,10 +128,22 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
       evidence: full
         ? ctamItems.flatMap((i) => i.evidence.map((e) => ({
             code: i.code, filePath: e.filePath, originalName: e.originalName, mimeType: e.mimeType, fileSize: e.fileSize, title: e.title,
-            caption: e.caption, sortOrder: e.sortOrder, showInDocument: e.showInDocument, createdAt: e.createdAt,
+            caption: e.caption, sortOrder: e.sortOrder, showInDocument: e.showInDocument, landscape: !!e.landscape, createdAt: e.createdAt,
           })))
         : [],
     },
+    hs4: full
+      ? {
+          items: hs4Items.map((i) => ({
+            code: i.code, score: i.score, status: i.status, content: i.content, suggestion: i.suggestion, responsible: i.responsible,
+            updatedBy: i.updatedBy, updatedAt: i.updatedAt,
+          })),
+          evidence: hs4Items.flatMap((i) => i.evidence.map((e) => ({
+            code: i.code, filePath: e.filePath, originalName: e.originalName, mimeType: e.mimeType, fileSize: e.fileSize, title: e.title,
+            caption: e.caption, sortOrder: e.sortOrder, showInDocument: e.showInDocument, landscape: !!e.landscape, createdAt: e.createdAt,
+          }))),
+        }
+      : undefined,
   };
 
   const zip = new JSZip();
@@ -136,6 +154,7 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
     const wanted = new Set<string>();
     data.evidence.forEach((e) => wanted.add(e.filePath));
     data.ctam?.evidence.forEach((e) => wanted.add(e.filePath));
+    data.hs4?.evidence.forEach((e) => wanted.add(e.filePath));
     if (full) [settings.hospital.logoPath, settings.hospital.secondaryLogoPath].forEach((p) => p && wanted.add(p));
     [settings.document.customFontPath, settings.document.customFontBoldPath].forEach((p) => p && wanted.add(p));
     if (full && settings.slides.backgroundPath) wanted.add(settings.slides.backgroundPath);
@@ -157,7 +176,7 @@ export async function createBackup(opts: { kind: 'full' | 'template'; includeFil
     createdAt: new Date().toISOString(),
     kind: opts.kind,
     hospital: { nameTh: settings.hospital.nameTh, code: settings.hospital.code, province: settings.hospital.province },
-    counts: { criteria: bundle.criteria.length, assessments: data.assessments.length, evidence: data.evidence.length + (data.ctam?.evidence.length ?? 0), files, bytes },
+    counts: { criteria: bundle.criteria.length, assessments: data.assessments.length, evidence: data.evidence.length + (data.ctam?.evidence.length ?? 0) + (data.hs4?.evidence.length ?? 0), files, bytes },
     sha256: sha(dataJson),
   };
   zip.file('manifest.json', JSON.stringify(manifest, null, 2));
@@ -239,6 +258,7 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
   if (opt.restoreAssessments && manifest.kind === 'full') {
     const ids = new Map((await query<{ id: number; code: string }>('SELECT id, code FROM criteria')).map((r) => [r.code, r.id]));
     const oldFiles = await query<{ file_path: string }>('SELECT file_path FROM evidence_files');
+    await ensureColumn('evidence_files', 'landscape', LANDSCAPE_COLUMN);
     await transaction(async (c) => {
       await c.query('DELETE FROM evidence_files');
       await c.query(`UPDATE assessments SET status='not_started', selected_choices=NULL, score=0, essential_earned=0, result_note=NULL, suggestion=NULL, responsible='', priority='', target_quarter='', updated_by='', updated_at=NULL`);
@@ -259,9 +279,9 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
         const id = ids.get(e.code);
         if (!id) continue;
         await c.query(
-          `INSERT INTO evidence_files (criterion_id, file_path, original_name, mime_type, file_size, title, caption, sort_order, show_in_document, show_in_slide, is_highlight, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [id, e.filePath, e.originalName, e.mimeType, e.fileSize, e.title, e.caption, e.sortOrder, e.showInDocument ? 1 : 0, e.showInSlide ? 1 : 0, e.isHighlight ? 1 : 0, e.createdAt],
+          `INSERT INTO evidence_files (criterion_id, file_path, original_name, mime_type, file_size, title, caption, sort_order, show_in_document, landscape, show_in_slide, is_highlight, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, e.filePath, e.originalName, e.mimeType, e.fileSize, e.title, e.caption, e.sortOrder, e.showInDocument ? 1 : 0, e.landscape ? 1 : 0, e.showInSlide ? 1 : 0, e.isHighlight ? 1 : 0, e.createdAt],
         );
         evidence++;
       }
@@ -302,9 +322,9 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
           const id = ids.get(e.code);
           if (!id) continue;
           await c.query(
-            `INSERT INTO ctam_evidence (item_id, file_path, original_name, mime_type, file_size, title, caption, sort_order, show_in_document, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [id, e.filePath, e.originalName, e.mimeType, e.fileSize, e.title, e.caption, e.sortOrder, e.showInDocument ? 1 : 0, new Date(e.createdAt)],
+            `INSERT INTO ctam_evidence (item_id, file_path, original_name, mime_type, file_size, title, caption, sort_order, show_in_document, landscape, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [id, e.filePath, e.originalName, e.mimeType, e.fileSize, e.title, e.caption, e.sortOrder, e.showInDocument ? 1 : 0, e.landscape ? 1 : 0, new Date(e.createdAt)],
           );
           ctamEvidence++;
         }
@@ -312,6 +332,37 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
     });
     const keep = new Set((data.ctam.evidence ?? []).map((e) => e.filePath));
     for (const f of oldCtamFiles) if (!keep.has(f.file_path) && !restoredFiles.includes(f.file_path)) await rm(resolveStoragePath(f.file_path), { force: true });
+  }
+
+  // 4.2) HS4 ด้านที่ 9 — ผล/รูป (เฉพาะ full และไฟล์ที่มีข้อมูล HS4)
+  let hs4Items = 0;
+  let hs4Evidence = 0;
+  if (opt.restoreAssessments && manifest.kind === 'full' && data.hs4?.items) {
+    await ensureHs4();
+    const oldHs4Files = await query<{ file_path: string }>('SELECT file_path FROM hs4_evidence');
+    await transaction(async (c) => {
+      await c.query('DELETE FROM hs4_evidence');
+      await c.query(`UPDATE hs4_items SET score=NULL, status='not_started', content=NULL, suggestion=NULL, responsible='', updated_by='', updated_at=NULL`);
+      for (const i of data.hs4!.items) {
+        const [res] = await c.query('UPDATE hs4_items SET score=?, status=?, content=?, suggestion=?, responsible=?, updated_by=?, updated_at=? WHERE code=?',
+          [i.score, i.status, i.content, i.suggestion ?? '', i.responsible, i.updatedBy, i.updatedAt ? new Date(i.updatedAt) : null, i.code]);
+        if ((res as { affectedRows?: number }).affectedRows) hs4Items++;
+      }
+      const [rows] = await c.query('SELECT id, code FROM hs4_items');
+      const ids = new Map((rows as Array<{ id: number; code: string }>).map((r) => [r.code, r.id]));
+      for (const e of data.hs4!.evidence ?? []) {
+        const id = ids.get(e.code);
+        if (!id) continue;
+        await c.query(
+          `INSERT INTO hs4_evidence (item_id, file_path, original_name, mime_type, file_size, title, caption, sort_order, show_in_document, landscape, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, e.filePath, e.originalName, e.mimeType, e.fileSize, e.title, e.caption, e.sortOrder, e.showInDocument ? 1 : 0, e.landscape ? 1 : 0, new Date(e.createdAt)],
+        );
+        hs4Evidence++;
+      }
+    });
+    const keep = new Set((data.hs4.evidence ?? []).map((e) => e.filePath));
+    for (const f of oldHs4Files) if (!keep.has(f.file_path) && !restoredFiles.includes(f.file_path)) await rm(resolveStoragePath(f.file_path), { force: true });
   }
 
   // 5) การตั้งค่า + ข้อมูลโรงพยาบาล
@@ -332,7 +383,7 @@ export async function applyRestore(buf: Buffer, opt: RestoreOptions) {
 
   await recomputeAllScores();
   await logActivity(null, 'restore', `กู้คืนจาก ${manifest.hospital.nameTh} (${manifest.hospital.code}) • ${assessments} ข้อ • ${evidence} หลักฐาน`);
-  return { manifest, imported: imp, assessments, evidence, ctamItems, ctamEvidence, files: restoredFiles.length, safetyBackup: safety };
+  return { manifest, imported: imp, assessments, evidence, ctamItems, ctamEvidence, hs4Items, hs4Evidence, files: restoredFiles.length, safetyBackup: safety };
 }
 
 /** รายการไฟล์ auto-backup ที่ระบบสร้างไว้ */

@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileDown, Printer, ShieldCheck, ZoomIn, ZoomOut, ArrowLeft, Palette, Save } from 'lucide-react';
 import { PaginatedDocument } from '@/components/doc/Paginator';
 import { DOC_TEMPLATES, getDocTemplate, type DocContext } from '@/components/doc/templates';
@@ -26,11 +26,22 @@ export function CtamDocumentStudio({ settings, items, summary, initialCode }: { 
     includeCover: !validCode,
     includeGuide: false,
     newPagePerItem: true,
-    imagesPerRow: settings.document.imagesPerRow,
+    imagesPerPage: settings.document.imagesPerPage,
     coverTitle: ctamSet.coverTitle,
     coverSubtitle: ctamSet.coverSubtitle,
   });
   const set = <K extends keyof CtamDocOptions>(k: K, v: CtamDocOptions[K]) => setOpt((o) => ({ ...o, [k]: v }));
+  // จำค่า "จำนวนรูปต่อหน้า" ไว้ในเบราว์เซอร์ (ไม่บังคับ — ถ้าไม่มีใช้ค่าเริ่มต้นจากตั้งค่าระบบ)
+  const PER_KEY = 'ctam-doc-images-per-page';
+  useEffect(() => {
+    try {
+      const v = Number(localStorage.getItem(PER_KEY));
+      if (v >= 1 && v <= 4) setOpt((o) => ({ ...o, imagesPerPage: v as 1 | 2 | 3 | 4 }));
+    } catch { /* ignore */ }
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem(PER_KEY, String(opt.imagesPerPage)); } catch { /* ignore */ }
+  }, [opt.imagesPerPage]);
 
   const s = useMemo(() => summarizeCtam(items), [items]);
   const item = items.find((i) => i.code === opt.code);
@@ -108,9 +119,9 @@ export function CtamDocumentStudio({ settings, items, summary, initialCode }: { 
             </select>
           </div>
           <div>
-            <label className="label">ภาพหลักฐานต่อแถว</label>
-            <select className="input" value={opt.imagesPerRow} onChange={(e) => set('imagesPerRow', Number(e.target.value) as 1 | 2 | 3)}>
-              <option value={1}>1 ภาพ (ใหญ่)</option><option value={2}>2 ภาพ</option><option value={3}>3 ภาพ</option>
+            <label className="label">จำนวนรูปต่อหน้า</label>
+            <select className="input" value={opt.imagesPerPage} onChange={(e) => set('imagesPerPage', Number(e.target.value) as 1 | 2 | 3 | 4)}>
+              <option value={1}>1 รูป / หน้า (เต็มหน้า)</option><option value={2}>2 รูป / หน้า</option><option value={3}>3 รูป / หน้า</option><option value={4}>4 รูป / หน้า (2×2)</option>
             </select>
           </div>
           <div className="md:col-span-2">

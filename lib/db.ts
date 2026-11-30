@@ -159,3 +159,28 @@ export async function testConnection(cfg: DbConfig) {
     await conn.end();
   }
 }
+
+const ensuredColumns = new Map<string, Promise<void>>();
+/**
+ * เพิ่มคอลัมน์ให้ตารางที่สร้างไว้ก่อนแล้ว (ถ้ายังไม่มี) — ตรวจผ่าน information_schema เพื่อรองรับทั้ง MariaDB และ MySQL
+ * ทำครั้งเดียวต่อ process (ถ้าล้มเหลวจะลองใหม่ครั้งถัดไป)
+ */
+export function ensureColumn(table: string, column: string, definition: string): Promise<void> {
+  const key = `${table}.${column}`;
+  let p = ensuredColumns.get(key);
+  if (!p) {
+    p = (async () => {
+      const [row] = await query<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [table, column]);
+      if (!Number(row?.n)) await execute(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+    })().catch((e) => {
+      ensuredColumns.delete(key);
+      throw e;
+    });
+    ensuredColumns.set(key, p);
+  }
+  return p;
+}
+
+/** คอลัมน์ landscape (หน้าเอกสารแนวนอนรายรูป) ของตารางรูปหลักฐาน — v1.2 */
+export const LANDSCAPE_COLUMN = "TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = แสดงในหน้าเอกสารแนวนอน' AFTER show_in_document";

@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { execute, query } from '@/lib/db';
+import { ensureColumn, execute, LANDSCAPE_COLUMN, query } from '@/lib/db';
 import { fileUrl } from '@/lib/storage';
 import { CTAM_DEFAULT_ITEMS, summarizeCtam, type CtamItem } from '@/lib/ctam-schema';
 import type { EvidenceFile } from '@/lib/types';
@@ -18,6 +18,7 @@ export function ensureCtam() {
     ready = (async () => {
       const sql = readFileSync(path.join(process.cwd(), 'db/schema.sql'), 'utf8');
       for (const stmt of sql.match(/CREATE TABLE IF NOT EXISTS ctam_[\s\S]*?;/g) ?? []) await execute(stmt);
+      await ensureColumn('ctam_evidence', 'landscape', LANDSCAPE_COLUMN); // v1.2: ตารางที่สร้างไว้ก่อนหน้า
       for (const [i, d] of CTAM_DEFAULT_ITEMS.entries()) {
         await execute('INSERT IGNORE INTO ctam_items (code, category, title, title_en, guide, sort_order) VALUES (?, ?, ?, ?, ?, ?)', [d.code, d.category, d.title, d.titleEn, d.guide, i + 1]);
       }
@@ -32,7 +33,7 @@ export function ensureCtam() {
 export const mapCtamEvidence = (r: Row): EvidenceFile => ({
   id: r.id, criterionId: r.item_id, filePath: r.file_path, url: fileUrl(r.file_path), originalName: r.original_name, mimeType: r.mime_type,
   fileSize: r.file_size, title: r.title ?? '', caption: r.caption ?? '', sortOrder: r.sort_order, showInDocument: !!r.show_in_document,
-  showInSlide: false, isHighlight: false, createdAt: r.created_at,
+  showInSlide: false, isHighlight: false, landscape: !!r.landscape, createdAt: r.created_at,
 });
 
 export async function getCtamItems(): Promise<CtamItem[]> {

@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import { RadarSvg } from '@/components/charts/svg';
+import { imagePageBlocks, type ImagesPerPage } from '@/components/doc/imagePages';
 import { chunk, num, thaiDate, thaiDateTime } from '@/lib/format';
 import { STATUS_LABEL, type AssessmentStatus, type CriterionFull, type Pillar } from '@/lib/types';
 import type { OverallSummary, PillarSummary } from '@/lib/scoring';
@@ -24,6 +25,8 @@ export interface Block {
   /** ปกเต็มหน้า (ไม่มีกรอบ header/footer) */
   cover?: boolean;
   gap?: number;
+  /** วางบล็อกนี้ในหน้า A4 แนวนอน (บล็อกแนวนอนที่ต่อกันจะอยู่หน้าเดียวกัน) */
+  landscape?: boolean;
   toc?: { level: number; label: string };
 }
 
@@ -39,7 +42,8 @@ export interface DocOptions {
   onlyWithEvidence: boolean;
   includeChoices: boolean;
   includeGuide: boolean;
-  imagesPerRow: 1 | 2 | 3;
+  /** จำนวนรูปต่อหน้า — รูปขยายเต็มพื้นที่หน้า */
+  imagesPerPage: ImagesPerPage;
 }
 
 const STATUS_COLOR: Record<AssessmentStatus, string> = {
@@ -387,30 +391,8 @@ function criterionBlocks(c: CriterionFull, p: Pillar, opt: DocOptions, breakBefo
   }
   const imgs = c.evidence.filter((e) => e.showInDocument);
   if (imgs.length) {
-    out.push({ key: `${k}-et`, keepWithNext: true, gap: 4, el: <SubTitle>ภาพหลักฐานประกอบ ({imgs.length} ภาพ)</SubTitle> });
-    const per = opt.imagesPerRow;
-    const boxH = per === 1 ? 400 : per === 2 ? 245 : 165;
-    chunk(imgs, per).forEach((row, ri) =>
-      out.push({
-        key: `${k}-img${ri}`,
-        gap: 10,
-        el: (
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${per}, 1fr)`, gap: 12 }}>
-            {row.map((e, i) => (
-              <figure key={e.id} style={{ margin: 0, border: '1px solid #e2e8f0', borderRadius: 6, padding: 6, background: '#fff' }}>
-                <div style={{ height: boxH, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
-                  <img src={e.url} alt="" style={{ maxWidth: '100%', maxHeight: boxH, objectFit: 'contain' }} />
-                </div>
-                <figcaption style={{ marginTop: 4, fontSize: '0.85em', lineHeight: 1.35 }}>
-                  <b>ภาพที่ {c.code}-{ri * per + i + 1}</b> {e.title}
-                  {e.caption && <div style={{ color: '#475569' }}>{e.caption}</div>}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        ),
-      }),
-    );
+    out.push(...imagePageBlocks({ keyPrefix: k, label: c.code, contLabel: c.code, images: imgs, perPage: opt.imagesPerPage }));
+    return out;
   }
   out.push({ key: `${k}-end`, gap: 14, el: <div style={{ borderBottom: '1px dashed #cbd5e1' }} /> });
   return out;

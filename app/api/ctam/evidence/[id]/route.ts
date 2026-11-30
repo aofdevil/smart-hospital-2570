@@ -9,6 +9,7 @@ const Patch = z.object({
   title: z.string().max(255).optional(),
   caption: z.string().max(5000).optional(),
   showInDocument: z.boolean().optional(),
+  landscape: z.boolean().optional(),
 });
 
 export const PATCH = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
@@ -19,6 +20,7 @@ export const PATCH = handle(async (req: Request, ctx: { params: Promise<{ id: st
   if (b.title !== undefined) { sets.push('title = ?'); vals.push(b.title); }
   if (b.caption !== undefined) { sets.push('caption = ?'); vals.push(b.caption); }
   if (b.showInDocument !== undefined) { sets.push('show_in_document = ?'); vals.push(b.showInDocument ? 1 : 0); }
+  if (b.landscape !== undefined) { sets.push('landscape = ?'); vals.push(b.landscape ? 1 : 0); }
   if (sets.length) await execute(`UPDATE ctam_evidence SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
   const [row] = await query('SELECT * FROM ctam_evidence WHERE id = ?', [id]);
   if (!row) throw new Error('ไม่พบไฟล์หลักฐาน');

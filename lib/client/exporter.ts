@@ -32,13 +32,15 @@ export async function exportPdf(nodes: HTMLElement[], opts: { kind: 'a4' | 'slid
   const { jsPDF } = await import('jspdf');
   const ratio = opts.kind === 'a4' ? (opts.quality === 'high' ? 2.5 : 2) : opts.quality === 'high' ? 1.5 : 1;
   const images = await renderNodes(nodes, { pixelRatio: ratio, type: 'jpeg', onProgress: opts.onProgress });
+  // หน้า A4 แนวนอนปนแนวตั้งได้ (ดูจากขนาดจริงของแต่ละหน้า)
+  const land = nodes.map((n) => opts.kind === 'a4' && n.offsetWidth > n.offsetHeight);
   const pdf =
     opts.kind === 'a4'
-      ? new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
+      ? new jsPDF({ unit: 'mm', format: 'a4', orientation: land[0] ? 'landscape' : 'portrait', compress: true })
       : new jsPDF({ unit: 'px', format: [1920, 1080], orientation: 'landscape', compress: true, hotfixes: ['px_scaling'] });
-  const [w, h] = opts.kind === 'a4' ? [210, 297] : [1920, 1080];
   images.forEach((img, i) => {
-    if (i > 0) pdf.addPage();
+    const [w, h] = opts.kind === 'a4' ? (land[i] ? [297, 210] : [210, 297]) : [1920, 1080];
+    if (i > 0) opts.kind === 'a4' ? pdf.addPage('a4', land[i] ? 'landscape' : 'portrait') : pdf.addPage();
     pdf.addImage(img, 'JPEG', 0, 0, w, h, undefined, 'FAST');
   });
   pdf.save(opts.filename);

@@ -118,6 +118,8 @@ export interface EvidenceFile {
   showInDocument: boolean;
   showInSlide: boolean;
   isHighlight: boolean;
+  /** แสดงในหน้าเอกสารแนวนอน (ใช้กับ HS4) */
+  landscape?: boolean;
   createdAt: string;
 }
 

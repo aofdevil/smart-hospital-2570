@@ -26,7 +26,7 @@ const mapChoice = (r: Row): Choice => ({
 export const mapEvidence = (r: Row): EvidenceFile => ({
   id: r.id, criterionId: r.criterion_id, filePath: r.file_path, url: fileUrl(r.file_path), originalName: r.original_name,
   mimeType: r.mime_type, fileSize: r.file_size, title: r.title ?? '', caption: r.caption ?? '', sortOrder: r.sort_order,
-  showInDocument: !!r.show_in_document, showInSlide: !!r.show_in_slide, isHighlight: !!r.is_highlight, createdAt: r.created_at,
+  showInDocument: !!r.show_in_document, showInSlide: !!r.show_in_slide, isHighlight: !!r.is_highlight, landscape: !!r.landscape, createdAt: r.created_at,
 });
 
 function parseSelected(v: unknown): string[] {

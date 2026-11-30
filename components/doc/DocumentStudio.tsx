@@ -38,7 +38,7 @@ export function DocumentStudio({
     onlyWithEvidence: false,
     includeChoices: settings.document.includeChoices,
     includeGuide: settings.document.includeGuide,
-    imagesPerRow: settings.document.imagesPerRow,
+    imagesPerPage: settings.document.imagesPerPage,
   }));
   const set = <K extends keyof DocOptions>(k: K, v: DocOptions[K]) => setOpt((o) => ({ ...o, [k]: v }));
 
@@ -167,9 +167,9 @@ export function DocumentStudio({
             </select>
           </div>
           <div>
-            <label className="label">ภาพหลักฐานต่อแถว</label>
-            <select className="input" value={opt.imagesPerRow} onChange={(e) => set('imagesPerRow', Number(e.target.value) as 1 | 2 | 3)}>
-              <option value={1}>1 ภาพ (ใหญ่)</option><option value={2}>2 ภาพ</option><option value={3}>3 ภาพ</option>
+            <label className="label">จำนวนรูปต่อหน้า</label>
+            <select className="input" value={opt.imagesPerPage} onChange={(e) => set('imagesPerPage', Number(e.target.value) as 1 | 2 | 3 | 4)}>
+              <option value={1}>1 รูป / หน้า (เต็มหน้า)</option><option value={2}>2 รูป / หน้า</option><option value={3}>3 รูป / หน้า</option><option value={4}>4 รูป / หน้า (2×2)</option>
             </select>
           </div>
         </div>

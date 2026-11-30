@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { UploadCloud, Trash2, GripVertical, ArrowUp, ArrowDown, Star, FileText, Presentation, ImagePlus, Maximize2 } from 'lucide-react';
+import { UploadCloud, Trash2, GripVertical, ArrowUp, ArrowDown, Star, FileText, Presentation, ImagePlus, Maximize2, RectangleHorizontal } from 'lucide-react';
 import { api } from '@/lib/client/api';
 import { alertError, confirm, progress, toast } from '@/lib/client/swal';
 import { Lightbox } from '@/components/ui/Lightbox';
@@ -11,7 +11,7 @@ import type { EvidenceFile } from '@/lib/types';
 
 /** จัดการรูปภาพหลักฐานของแต่ละข้อ: อัปโหลดหลายรูป, คำอธิบายรูป, เรียงลำดับ, ดูขยาย, ลบ */
 export function EvidenceManager({
-  criterionId, criterionCode, initial, endpoint = '/api/evidence', ownerField = 'criterionId', simple = false, heading,
+  criterionId, criterionCode, initial, endpoint = '/api/evidence', ownerField = 'criterionId', simple = false, heading, orientation = false,
 }: {
   criterionId: number;
   criterionCode: string;
@@ -22,6 +22,8 @@ export function EvidenceManager({
   /** ซ่อนตัวเลือกสไลด์/ไฮไลต์ (ใช้กับเอกสารที่ไม่มีสไลด์) */
   simple?: boolean;
   heading?: string;
+  /** แสดงปุ่มเลือกหน้าแนวนอนรายรูป (ต้องมี API PATCH รองรับ landscape) */
+  orientation?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<EvidenceFile[]>(initial);
@@ -210,6 +212,7 @@ export function EvidenceManager({
                   onBlur={(e) => e.target.value !== ev.caption && patch(ev.id, { caption: e.target.value })} />
                 <div className="flex flex-wrap items-center gap-1">
                   <Toggle on={ev.showInDocument} onClick={() => patch(ev.id, { showInDocument: !ev.showInDocument })} icon={<FileText size={13} />} label="เอกสาร" />
+                  {orientation && <Toggle on={!!ev.landscape} onClick={() => patch(ev.id, { landscape: !ev.landscape })} icon={<RectangleHorizontal size={13} />} label={ev.landscape ? 'แนวนอน' : 'แนวตั้ง'} />}
                   {!simple && <Toggle on={ev.showInSlide} onClick={() => patch(ev.id, { showInSlide: !ev.showInSlide })} icon={<Presentation size={13} />} label="สไลด์" />}
                   {!simple && <Toggle on={ev.isHighlight} onClick={() => patch(ev.id, { isHighlight: !ev.isHighlight })} icon={<Star size={13} />} label="ไฮไลต์" accent />}
                   <div className="ml-auto flex gap-1">

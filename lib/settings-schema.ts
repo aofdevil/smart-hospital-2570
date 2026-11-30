@@ -51,6 +51,8 @@ export interface DocumentSettings {
   showSignature: boolean;
   signatureTitle: string;
   imagesPerRow: 1 | 2 | 3;
+  /** จำนวนรูปหลักฐานต่อหน้าในเอกสาร (ค่าเริ่มต้น) — รูปขยายเต็มพื้นที่หน้า */
+  imagesPerPage: 1 | 2 | 3 | 4;
   includeChoices: boolean;
   includeGuide: boolean;
 }
@@ -88,6 +90,8 @@ export interface CertificationLevel {
 export interface CertificationSettings {
   levels: CertificationLevel[];
   ctam: { passed: boolean; passedItems: number; totalItems: number; note: string; coverTitle: string; coverSubtitle: string };
+  /** HS4 ด้านที่ 9 ไซเบอร์ — ข้อความหน้าปกเอกสาร */
+  hs4: { coverTitle: string; coverSubtitle: string };
   aiBands: Array<{ name: string; min: number; max: number; meaning: string }>;
 }
 
@@ -150,6 +154,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     showSignature: true,
     signatureTitle: 'ผู้รับรองข้อมูล',
     imagesPerRow: 2,
+    imagesPerPage: 1,
     includeChoices: true,
     includeGuide: false,
   },
@@ -181,6 +186,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
       passed: false, passedItems: 0, totalItems: 17, note: '',
       coverTitle: 'รายงานผลการประเมินความมั่นคงปลอดภัยไซเบอร์\nCTAM+ (17 ข้อ)',
       coverSubtitle: 'ตามเกณฑ์การประเมินปี 2569 • ปีงบประมาณ {fiscalYear}',
+    },
+    hs4: {
+      coverTitle: 'รายงานผลการประเมินมาตรฐานระบบบริการสุขภาพ\nด้านที่ 9 ด้านการรักษาความมั่นคงปลอดภัยไซเบอร์',
+      coverSubtitle: 'Cyber Security (CS) • 6 หมวด 28 ข้อ • ปีงบประมาณ {fiscalYear}',
     },
     aiBands: [
       { name: 'Pre-AI', min: 0, max: 19, meaning: 'ยังไม่มีการบริหาร AI อย่างเป็นระบบ' },

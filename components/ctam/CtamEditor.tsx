@@ -119,8 +119,9 @@ export function CtamEditor({
               placeholder={`เช่น\n1. โรงพยาบาลมีการ${form.title} ...\n2. รายละเอียดระบบ/อุปกรณ์ที่ใช้ ...\n3. ผลการดำเนินงาน / วันที่ทดสอบ / เลขที่คำสั่ง ...`} />
           </section>
 
-          <EvidenceManager criterionId={it.id} criterionCode={String(it.no)} initial={it.evidence} endpoint="/api/ctam/evidence" ownerField="itemId" simple
+          <EvidenceManager criterionId={it.id} criterionCode={String(it.no)} initial={it.evidence} endpoint="/api/ctam/evidence" ownerField="itemId" simple orientation
             heading="3. แนบรูปภาพหลักฐาน (อัปโหลดได้หลายรูปพร้อมกัน)" />
+          <p className="-mt-3 px-1 text-xs text-slate-500">ปุ่ม <b>แนวตั้ง/แนวนอน</b> ที่รูป: รูปที่ตั้งเป็นแนวนอนจะขึ้นหน้า A4 แนวนอนในเอกสาร (ใช้กับภาพหน้าจอ ตาราง แผนผังที่กว้าง) — ลำดับหน้าเป็นไปตามลำดับรูป</p>
         </div>
 
         <aside className="space-y-5">

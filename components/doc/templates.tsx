@@ -224,7 +224,7 @@ const modern: DocTemplate = {
           </div>
           <div style={{ marginLeft: 'auto', fontSize: '0.85em', fontWeight: 600 }}>Smart Hospital {h.fiscalYear}</div>
         </div>
-        <div style={{ position: 'absolute', left: 0, top: 78, width: 794, height: 4, display: 'flex' }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 78, height: 4, display: 'flex' }}>
           <div style={{ width: '30%', background: 'var(--da-500)' }} /><div style={{ flex: 1, background: 'var(--dm-300)' }} />
         </div>
         <div className="doc-body">{children}</div>

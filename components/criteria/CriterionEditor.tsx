@@ -220,7 +220,7 @@ export function CriterionEditor({
           </section>
 
           {/* ===== 3. หลักฐาน ===== */}
-          <EvidenceManager criterionId={c.id} criterionCode={c.code} initial={c.evidence} />
+          <EvidenceManager criterionId={c.id} criterionCode={c.code} initial={c.evidence} orientation />
         </div>
 
         {/* ===== Sidebar ===== */}

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { execute, query } from '@/lib/db';
+import { ensureColumn, execute, LANDSCAPE_COLUMN, query } from '@/lib/db';
 import { logActivity, mapEvidence } from '@/lib/repo';
 import { handle, ok } from '@/lib/http';
 import { removeRelative } from '@/lib/storage';
@@ -10,13 +10,15 @@ const Patch = z.object({
   showInDocument: z.boolean().optional(),
   showInSlide: z.boolean().optional(),
   isHighlight: z.boolean().optional(),
+  landscape: z.boolean().optional(),
 });
 
-const COLS: Record<string, string> = { title: 'title', caption: 'caption', showInDocument: 'show_in_document', showInSlide: 'show_in_slide', isHighlight: 'is_highlight' };
+const COLS: Record<string, string> = { title: 'title', caption: 'caption', showInDocument: 'show_in_document', showInSlide: 'show_in_slide', isHighlight: 'is_highlight', landscape: 'landscape' };
 
 export const PATCH = handle(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const id = Number((await ctx.params).id);
   const b = Patch.parse(await req.json());
+  if (b.landscape !== undefined) await ensureColumn('evidence_files', 'landscape', LANDSCAPE_COLUMN);
   const sets: string[] = [];
   const vals: unknown[] = [];
   for (const [k, v] of Object.entries(b)) {

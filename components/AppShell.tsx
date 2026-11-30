@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import {
-  LayoutDashboard, PackageOpen, ClipboardList, ShieldAlert, BookOpen, Presentation, Settings, DatabaseBackup, Menu, X, RefreshCw, Clock, ShieldCheck, Lock,
+  LayoutDashboard, PackageOpen, ClipboardList, ShieldAlert, BookOpen, Presentation, Settings, DatabaseBackup, Menu, X, RefreshCw, Clock, ShieldCheck, Lock, ShieldHalf,
 } from 'lucide-react';
 import { HospitalLogo } from '@/components/ui/Logo';
 import { cn, thaiDateTime } from '@/lib/format';
@@ -31,6 +31,7 @@ const NAV = [
   { href: '/criteria', label: 'บันทึกเกณฑ์ & หลักฐาน', sub: 'Master Tracker', icon: ClipboardList, badge: 'count' as const },
   { href: '/essentials', label: 'War Room ข้อจำเป็น', sub: 'Essential Gate', icon: ShieldAlert, badge: 'essential' as const },
   { href: '/ctam', label: 'CTAM+ ความปลอดภัยไซเบอร์', sub: '17 ข้อ • เอกสาร PDF', icon: Lock, badge: 'ctam' as const },
+  { href: '/hs4', label: 'HS4 ด้านที่ 9 ไซเบอร์', sub: '6 หมวด 28 ข้อ • เอกสาร PDF', icon: ShieldHalf },
   { href: '/documents', label: 'เอกสาร & ส่งออก PDF', sub: 'Evidence Book (A4)', icon: BookOpen },
   { href: '/slides', label: 'สไลด์นำเสนอ 16:9', sub: 'Auto Slide Generator', icon: Presentation },
   { href: '/settings', label: 'ตั้งค่าระบบ', sub: 'Hospital • Theme • Template', icon: Settings },
